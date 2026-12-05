@@ -15,6 +15,7 @@ import { OBB } from 'three/addons/math/OBB.js';
 import { t, lang, setLang, applyStatic } from './i18n.js';
 import { setRenderer, onPending, mat, surfaceMaterial, FLOORS, WALL_FINISHES, ROOFS, OUTDOOR, loadModel, emissiveMats, woodGrainTex, matGlass } from './assets.js';
 import { CATALOG, B, WALL_H, SLAB, LEVEL_H, WALL_T, FLOOR_Y } from './furniture.js';
+import { STYLES, STYLE_GROUPS, makeHouse } from './styles.js';
 
 const GRID = 0.25, DOOR_H = 2.1, SILL_H = 0.9, WIN_TOP = 2.1, CUT_H = 1.15, MAX_LEVELS = 3;
 const $ = s => document.querySelector(s);
@@ -90,7 +91,7 @@ const history = [];
 const future = [];
 const snapshot = () => { history.push(JSON.stringify(state)); future.length = 0; if (history.length > 60) history.shift(); };
 const save = () => { try { localStorage.setItem('bahay3d', JSON.stringify(state)); } catch {} };
-const DEFAULTS = { wallColor: '#ece6dc', wallFinish: 'paint', time: 15, cutaway: false, hq: !isMobile, roof: true, costRate: 30000, dims: false, models: true, pbr: true, roofStyle: 'grey', level: 0, levels: 1 };
+const DEFAULTS = { wallColor: '#ece6dc', wallFinish: 'paint', time: 15, cutaway: false, hq: !isMobile, roof: true, costRate: 30000, dims: false, models: true, pbr: true, roofStyle: 'grey', roofShape: 'gable', roofPitch: 27, level: 0, levels: 1 };
 
 function migrate(s) {
   s = { ...DEFAULTS, ...s };
@@ -167,12 +168,26 @@ function doorModel(s, e) {
   g.add(hinge);
   return g;
 }
-function windowModel(s, e) {
-  const g = new THREE.Group(), w = e - s, h = WIN_TOP - SILL_H, cy = (SILL_H + WIN_TOP) / 2, cx = (s + e) / 2, ft = 0.05, D = 0.08;
-  const fm = mat('winframe', () => new THREE.MeshStandardMaterial({ color: '#f5f3ef', roughness: 0.35 }));
-  g.add(B(ft, h, D, fm, s + ft / 2, cy, 0, 0), B(ft, h, D, fm, e - ft / 2, cy, 0, 0), B(w, ft, D, fm, cx, WIN_TOP - ft / 2, 0, 0),
-    B(w, ft, D, fm, cx, SILL_H + ft / 2, 0, 0), B(ft * 0.7, h, D * 0.8, fm, cx, cy, 0, 0), B(w + 0.1, 0.03, WALL_T + 0.08, fm, cx, SILL_H - 0.015, 0, 0.005));
-  const glass = new THREE.Mesh(new THREE.BoxGeometry(w - ft * 2, h - ft * 2, 0.01), matGlass()); glass.position.set(cx, cy, 0); g.add(glass);
+const winSill = o => o.sill ?? SILL_H, winTop = o => o.top ?? WIN_TOP;
+function windowModel(s, e, o = {}) {
+  const sill = winSill(o), top = winTop(o), capiz = o.kind === 'capiz';
+  const g = new THREE.Group(), w = e - s, h = top - sill, cy = (sill + top) / 2, cx = (s + e) / 2, ft = 0.05, D = 0.08;
+  const fm = capiz ? mat('capizframe', () => new THREE.MeshPhysicalMaterial({ color: '#5a3b25', map: woodGrainTex, roughness: 0.5 }))
+    : o.kind === 'dark' ? mat('darkframe', () => new THREE.MeshStandardMaterial({ color: '#26282b', roughness: 0.4, metalness: 0.5 }))
+    : mat('winframe', () => new THREE.MeshStandardMaterial({ color: '#f5f3ef', roughness: 0.35 }));
+  g.add(B(ft, h, D, fm, s + ft / 2, cy, 0, 0), B(ft, h, D, fm, e - ft / 2, cy, 0, 0), B(w, ft, D, fm, cx, top - ft / 2, 0, 0), B(w, ft, D, fm, cx, sill + ft / 2, 0, 0));
+  if (sill > 0.3) g.add(B(w + 0.1, 0.03, WALL_T + 0.08, fm, cx, sill - 0.015, 0, 0.005));
+  const nm = Math.max(1, Math.round(w / 0.9));
+  for (let i = 1; i < nm; i++) g.add(B(ft * 0.7, h, D * 0.8, fm, s + w * i / nm, cy, 0, 0));
+  if (capiz) {
+    // traditional capiz shell panes: a fine wooden grid with pearly translucent shells
+    const cm = mat('capiz', () => new THREE.MeshPhysicalMaterial({ color: '#f4ecda', roughness: 0.35, transmission: 0.55, thickness: 0.01, sheen: 1, sheenColor: '#fff3df' }));
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(w - ft * 2, h - ft * 2, 0.01), cm); pane.position.set(cx, cy, 0); g.add(pane);
+    for (let y = sill + 0.12; y < top - 0.05; y += 0.12) g.add(B(w - ft * 2, 0.012, 0.03, fm, cx, y, 0, 0));
+    for (let x = s + 0.12; x < e - 0.05; x += 0.12) g.add(B(0.012, h - ft * 2, 0.03, fm, x, cy, 0, 0));
+  } else {
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(w - ft * 2, h - ft * 2, 0.01), matGlass()); glass.position.set(cx, cy, 0); g.add(glass);
+  }
   return g;
 }
 function wallLen(w) { return Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]); }
@@ -192,7 +207,11 @@ function buildWall(w) {
     const s = o.d - o.w / 2, e = o.d + o.w / 2;
     seg(cur, s, 0, WALL_H);
     if (o.type === 'door') { seg(s, e, DOOR_H, WALL_H); g.add(doorModel(s, e)); }
-    else { seg(s, e, 0, SILL_H); seg(s, e, WIN_TOP, WALL_H); g.add(windowModel(s, e)); }
+    else {
+      seg(s, e, 0, winSill(o)); seg(s, e, winTop(o), WALL_H); g.add(windowModel(s, e, o));
+      // glass you cannot walk through: collision-only box (not rendered)
+      if (winSill(o) < 0.6) (g.userData.blocks ||= []).push(new THREE.Box3(new THREE.Vector3(s, winSill(o), -0.03), new THREE.Vector3(e, winTop(o), 0.03)));
+    }
     cur = e;
   }
   seg(cur, len + WALL_T / 2, 0, WALL_H);
@@ -215,39 +234,96 @@ function buildFloor(f) {
   const light = new THREE.PointLight('#ffe2bd', 0, 0, 2); light.position.set(cx, levelY(f.level) + WALL_H - 0.3, cz); light.userData.base = Math.min(14, 2 + area * 0.5); m.add(light);
   // ceiling: faces down, so it is invisible from the orbit camera above
   const cg = new THREE.ShapeGeometry(new THREE.Shape(f.pts.map(([x, z]) => new THREE.Vector2(x, z)))); cg.rotateX(Math.PI / 2); cg.translate(0, levelY(f.level) + WALL_H - 0.002, 0);
-  const ceil = new THREE.Mesh(cg, mat('ceiling', () => new THREE.MeshStandardMaterial({ color: '#f6f4f0', roughness: 0.95 })));
-  ceil.userData.ceiling = true; ceil.receiveShadow = true; m.add(ceil);
+  if (!f.noCeil) {
+    const ceil = new THREE.Mesh(cg, mat('ceiling', () => new THREE.MeshStandardMaterial({ color: '#f6f4f0', roughness: 0.95 })));
+    ceil.userData.ceiling = true; ceil.receiveShadow = true; m.add(ceil);
+  }
+  if (f.canopy) {
+    // porch / veranda roof: a thin slab over the floor, shown with the roof
+    const cs = new THREE.Shape(f.pts.map(([x, z]) => new THREE.Vector2(x, -z))), cgeo = new THREE.ExtrudeGeometry(cs, { depth: 0.14, bevelEnabled: false });
+    cgeo.rotateX(-Math.PI / 2); cgeo.translate(0, levelY(f.level) + WALL_H, 0); worldUV(cgeo);
+    const cm = new THREE.Mesh(cgeo, surfaceMaterial(ROOFS[state.roofStyle] || ROOFS.grey, 'roof-' + state.roofStyle, { pbr: state.pbr }));
+    cm.castShadow = cm.receiveShadow = true; cm.userData.ceiling = true; m.add(cm);
+  }
   if (state.dims) {
     const div = document.createElement('div'); div.className = 'dim area'; div.textContent = `${area.toFixed(1)} m²`;
     const lab = new CSS2DObject(div); lab.position.set(cx, levelY(f.level) + 0.1, cz); m.add(lab);
   }
   return m;
 }
+const ROOF_SHAPES = {
+  gable:  { en: 'Gable', fil: 'Gable (dalawang bagsak)', pitch: 27 },
+  hip:    { en: 'Hip', fil: 'Hip (apat na bagsak)', pitch: 24 },
+  steep:  { en: 'Steep gable', fil: 'Matarik na gable', pitch: 45 },
+  aframe: { en: 'A-frame', fil: 'A-frame', pitch: 60 },
+  shed:   { en: 'Shed / skillion', fil: 'Shed (isang bagsak)', pitch: 10 },
+  flat:   { en: 'Flat (roof deck)', fil: 'Patag (roof deck)', pitch: 0 },
+  dome:   { en: 'Geodesic dome', fil: 'Geodesic dome', pitch: 0 },
+};
+// Roof rectangles: for each level, the wall footprint that is not covered by the level above.
+function roofRects() {
+  const box = l => { const ws = state.walls.filter(w => w.level === l); if (!ws.length) return null; const xs = ws.flatMap(w => [w.a[0], w.b[0]]), zs = ws.flatMap(w => [w.a[1], w.b[1]]); return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), level: l, ws }; };
+  const out = [], top = Math.max(0, ...state.walls.map(w => w.level));
+  for (let l = 0; l <= top; l++) {
+    const r = box(l), up = box(l + 1); if (!r) continue;
+    if (!up) { out.push(r); continue; }
+    const e = 0.3, fullZ = up.z0 <= r.z0 + e && up.z1 >= r.z1 - e, fullX = up.x0 <= r.x0 + e && up.x1 >= r.x1 - e;
+    if (fullZ && fullX) continue;
+    if (fullZ && up.x0 <= r.x0 + e && up.x1 < r.x1 - 1) out.push({ ...r, x0: up.x1 });
+    else if (fullZ && up.x1 >= r.x1 - e && up.x0 > r.x0 + 1) out.push({ ...r, x1: up.x0 });
+    else if (fullX && up.z0 <= r.z0 + e && up.z1 < r.z1 - 1) out.push({ ...r, z0: up.z1 });
+    else if (fullX && up.z1 >= r.z1 - e && up.z0 > r.z0 + 1) out.push({ ...r, z1: up.z0 });
+  }
+  return out;
+}
+function slopedRoofGeo(L, S, pitch, ov, hip, ovEnd = ov) {
+  // hip (or pyramid) roof surface with a little thickness; ridge along X
+  const tp = Math.tan(pitch), hw = S / 2, hl = L / 2, X = hl + (hip ? ov : ovEnd), Z = hw + ov, ey = -ov * tp, ry = hw * tp, rl = hip ? Math.max(0, hl - hw) : X;
+  const quads = [
+    [[-X, ey, Z], [X, ey, Z], [rl, ry, 0], [-rl, ry, 0]],
+    [[X, ey, -Z], [-X, ey, -Z], [-rl, ry, 0], [rl, ry, 0]],
+  ];
+  const tris = hip ? [[[X, ey, Z], [X, ey, -Z], [rl, ry, 0]], [[-X, ey, -Z], [-X, ey, Z], [-rl, ry, 0]]] : [];
+  const pos = [], uv = [], push = (p, dy = 0) => { pos.push(p[0], p[1] + dy, p[2]); uv.push(p[0], p[2] / Math.cos(pitch)); };
+  const face = (pts, dy, flip) => { const ord = pts.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]; const o = flip ? [...ord].reverse() : ord; for (const i of o) push(pts[i], dy); };
+  for (const q of [...quads, ...tris]) { face(q, 0, false); face(q, -0.09, true); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals(); return geo;
+}
 function buildRoof() {
   clearGroup(roofGroup);
-  const top = Math.max(0, ...state.walls.map(w => w.level)), ws = state.walls.filter(w => w.level === top);
-  if (!ws.length) return;
-  const xs = ws.flatMap(w => [w.a[0], w.b[0]]), zs = ws.flatMap(w => [w.a[1], w.b[1]]);
-  let minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
-  const along = maxX - minX >= maxZ - minZ; // ridge direction
-  const L = along ? maxX - minX : maxZ - minZ, S = along ? maxZ - minZ : maxX - minX;
-  const ov = 0.5, pitch = THREE.MathUtils.degToRad(27), half = S / 2 + WALL_T / 2, rise = half * Math.tan(pitch);
-  const baseY = levelY(top) + WALL_H, slope = (half + ov) / Math.cos(pitch);
+  const shape = ROOF_SHAPES[state.roofShape] ? state.roofShape : 'gable';
   const rm = surfaceMaterial(ROOFS[state.roofStyle] || ROOFS.grey, 'roof-' + state.roofStyle, { pbr: state.pbr });
-  const g = new THREE.Group(); g.position.set((minX + maxX) / 2, baseY, (minZ + maxZ) / 2); if (!along) g.rotation.y = Math.PI / 2;
-  for (const sgn of [-1, 1]) {
-    const geo = worldUV(new THREE.BoxGeometry(L + WALL_T + 2 * ov, 0.08, slope));
-    const p = new THREE.Mesh(geo, rm); p.rotation.x = sgn * pitch;
-    p.position.set(0, rise / 2 - ov * Math.tan(pitch) / 2 + 0.05, sgn * (half + ov) / 2);
-    p.castShadow = p.receiveShadow = true; g.add(p);
+  for (const r of roofRects()) {
+    const along = r.x1 - r.x0 >= r.z1 - r.z0, L = (along ? r.x1 - r.x0 : r.z1 - r.z0) + WALL_T, S = (along ? r.z1 - r.z0 : r.x1 - r.x0) + WALL_T;
+    const baseY = levelY(r.level) + WALL_H, gm = wallMaterial(r.ws[0]);
+    const g = new THREE.Group(); g.position.set((r.x0 + r.x1) / 2, baseY, (r.z0 + r.z1) / 2); if (!along) g.rotation.y = Math.PI / 2; g.userData.level = r.level;
+    const add = m => { m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+    const deg = shape === 'aframe' ? 60 : (state.roofPitch || ROOF_SHAPES[shape].pitch), pitch = THREE.MathUtils.degToRad(deg);
+    if (shape === 'flat') {
+      add(new THREE.Mesh(worldUV(new THREE.BoxGeometry(L + 0.5, 0.28, S + 0.5)), rm)).position.y = 0.14;
+      for (const sz of [-1, 1]) add(new THREE.Mesh(new THREE.BoxGeometry(L + 0.5, 0.5, 0.12), gm)).position.set(0, 0.5, sz * (S / 2 + 0.19));
+      for (const sx of [-1, 1]) add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, S + 0.5), gm)).position.set(sx * (L / 2 + 0.19), 0.5, 0);
+    } else if (shape === 'dome') {
+      const R = Math.hypot(Math.hypot(L, S) / 2, WALL_H + 0.6), d = add(new THREE.Mesh(new THREE.SphereGeometry(R, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2),
+        mat('dome', () => new THREE.MeshStandardMaterial({ color: '#f1efea', roughness: 0.55, flatShading: true }))));
+      d.position.y = -WALL_H - 0.02;
+      const struts = add(new THREE.LineSegments(new THREE.WireframeGeometry(d.geometry), new THREE.LineBasicMaterial({ color: '#9a9690' }))); struts.position.copy(d.position); struts.scale.setScalar(1.002);
+    } else if (shape === 'shed') {
+      const rise = S * Math.tan(pitch), ov = 0.45, slope = (S + 2 * ov) / Math.cos(pitch);
+      const p = add(new THREE.Mesh(worldUV(new THREE.BoxGeometry(L + 2 * ov, 0.1, slope)), rm)); p.rotation.x = -pitch; p.position.y = rise / 2 + 0.06;
+      const tri = new THREE.Shape([new THREE.Vector2(-S / 2, 0), new THREE.Vector2(S / 2, 0), new THREE.Vector2(-S / 2, rise)]);
+      for (const sx of [-1, 1]) { const geo = new THREE.ExtrudeGeometry(tri, { depth: WALL_T, bevelEnabled: false }); geo.translate(0, 0, -WALL_T / 2); geo.rotateY(Math.PI / 2); add(new THREE.Mesh(geo, gm)).position.x = sx * (L / 2 - WALL_T / 2); }
+    } else {
+      const hip = shape === 'hip', ov = shape === 'aframe' ? baseY / Math.tan(pitch) : 0.5;
+      add(new THREE.Mesh(slopedRoofGeo(L, S, pitch, ov, hip, 0.5), rm)).position.y = 0.06;
+      if (!hip) {
+        const half = S / 2, rise = half * Math.tan(pitch), tri = new THREE.Shape([new THREE.Vector2(-half, 0), new THREE.Vector2(half, 0), new THREE.Vector2(0, rise)]);
+        for (const sx of [-1, 1]) { const geo = new THREE.ExtrudeGeometry(tri, { depth: WALL_T, bevelEnabled: false }); geo.translate(0, 0, -WALL_T / 2); geo.rotateY(Math.PI / 2); add(new THREE.Mesh(geo, gm)).position.x = sx * (L / 2 - WALL_T / 2); }
+      }
+    }
+    roofGroup.add(g);
   }
-  const tri = new THREE.Shape([new THREE.Vector2(-half, 0), new THREE.Vector2(half, 0), new THREE.Vector2(0, rise)]);
-  const gm = wallMaterial({});
-  for (const sx of [-1, 1]) {
-    const geo = new THREE.ExtrudeGeometry(tri, { depth: WALL_T, bevelEnabled: false }); geo.translate(0, 0, -WALL_T / 2); geo.rotateY(Math.PI / 2);
-    const m = new THREE.Mesh(geo, gm); m.position.x = sx * L / 2; m.castShadow = m.receiveShadow = true; g.add(m);
-  }
-  roofGroup.add(g); roofGroup.userData.top = top;
 }
 
 // ---------------------------------------------------------------- items
@@ -297,8 +373,9 @@ function refreshVisibility() {
   const lv = state.level;
   for (const g of [wallsGroup, floorsGroup, itemsGroup]) for (const c of g.children) c.visible = c.userData.level <= lv;
   for (const [id, o] of itemObjs) { const it = getItem(id); if (it && o.userData.content) o.userData.content.visible = !(state.cutaway && it.level === lv && CATALOG[it.type].tall); }
-  const roofOn = state.roof && !state.cutaway && lv >= (roofGroup.userData.top ?? 0);
-  roofGroup.visible = roofOn;
+  const roofAllowed = state.roof && !state.cutaway;
+  let roofOn = false;
+  for (const r of roofGroup.children) { r.visible = roofAllowed && lv >= r.userData.level; roofOn ||= r.visible; }
   floorsGroup.traverse(o => { if (o.userData.ceiling) { const l = o.parent.userData.level; o.visible = state.roof && !(state.cutaway && l === lv); o.castShadow = roofOn; } });
   groundPlane.constant = -levelY(lv);
   computeWallOBBs();
@@ -307,18 +384,23 @@ const isShown = o => { while (o) { if (!o.visible) return false; o = o.parent; }
 
 // ---------------------------------------------------------------- collision (oriented bounding boxes)
 let wallOBBs = [];
+// OBB.applyMatrix4 only translates the centre, so off-centre boxes need their centre transformed explicitly
+function obbFrom(box, matrix) { const o = new OBB().fromBox3(box), c = o.center.clone().applyMatrix4(matrix); o.center.set(0, 0, 0); o.applyMatrix4(matrix); o.center.copy(c); return o; }
 function computeWallOBBs() {
   wallOBBs = []; wallsGroup.updateMatrixWorld(true);
-  for (const g of wallsGroup.children) for (const m of g.children) if (m.userData.solid) {
-    m.geometry.computeBoundingBox();
-    const o = new OBB().fromBox3(m.geometry.boundingBox); o.applyMatrix4(m.matrixWorld); wallOBBs.push({ obb: o, level: g.userData.level });
+  for (const g of wallsGroup.children) {
+    for (const m of g.children) if (m.userData.solid) {
+      m.geometry.computeBoundingBox();
+      const o = new OBB().fromBox3(m.geometry.boundingBox); o.applyMatrix4(m.matrixWorld); wallOBBs.push({ obb: o, level: g.userData.level });
+    }
+    for (const b of g.userData.blocks || []) wallOBBs.push({ obb: obbFrom(b, g.matrixWorld), level: g.userData.level });
   }
 }
 function itemOBB(obj, shrink = 0.03) {
   obj.updateMatrixWorld(true);
   const b = obj.userData.localBox.clone(); b.min.addScalar(shrink); b.max.subScalar(shrink); b.min.y = Math.max(b.min.y, 0.05);
   if (b.isEmpty()) return null;
-  return new OBB().fromBox3(b).applyMatrix4(obj.matrixWorld);
+  return obbFrom(b, obj.matrixWorld);
 }
 function hitsWall(obj, level) {
   const it = getItem(obj.userData.id); if (!it || CATALOG[it.type].flat) return false;
@@ -687,7 +769,7 @@ function planSVG() {
     const o = itemObjs.get(it.id); if (!o) continue;
     const b = o.userData.localBox, w = (b.max.x - b.min.x) * it.scale[0], d = (b.max.z - b.min.z) * it.scale[2], cx = (b.max.x + b.min.x) / 2 * it.scale[0], cz = (b.max.z + b.min.z) / 2 * it.scale[2];
     const flat = CATALOG[it.type].flat;
-    if (['tree', 'bush', 'planter'].includes(it.type)) { out.push(`<circle cx="${it.x}" cy="${it.z}" r="${Math.max(w, d) / 2}" class="green"/>`); continue; }
+    if (['tree', 'bush', 'planter', 'palm', 'bamboo'].includes(it.type)) { out.push(`<circle cx="${it.x}" cy="${it.z}" r="${Math.max(w, d) / 2}" class="green"/>`); continue; }
     out.push(`<g transform="translate(${it.x} ${it.z}) rotate(${-THREE.MathUtils.radToDeg(it.rot)})"><rect x="${cx - w / 2}" y="${cz - d / 2}" width="${w}" height="${d}" rx="0.04" class="${flat ? 'flat' : 'item'}"/></g>`);
     if (!flat) out.push(`<text x="${it.x}" y="${it.z + 0.07}" class="iname">${nm(CATALOG[it.type])}</text>`);
   }
@@ -828,18 +910,24 @@ toggle('#roof', 'roof', refreshVisibility);
 toggle('#dims', 'dims', () => { updateDims(); rebuildFloors(); updateSelBox(); });
 toggle('#models', 'models', () => { rebuildItems(); updateSelBox(); updatePanel(); });
 toggle('#pbr', 'pbr', () => { rebuildAll(); });
-$('#roofStyle').onchange = e => { state.roofStyle = e.target.value; buildRoof(); refreshVisibility(); save(); };
+$('#roofStyle').onchange = e => { snapshot(); state.roofStyle = e.target.value; rebuildFloors(); buildRoof(); refreshVisibility(); save(); };
+$('#roofShape').onchange = e => { snapshot(); state.roofShape = e.target.value; state.roofPitch = ROOF_SHAPES[state.roofShape].pitch || state.roofPitch; syncUI(); buildRoof(); refreshVisibility(); save(); };
+$('#roofPitch').oninput = e => { state.roofPitch = +e.target.value; $('#roofPitchV').textContent = state.roofPitch + '°'; buildRoof(); refreshVisibility(); };
+$('#roofPitch').onchange = () => save();
 
 function syncUI() {
   swEl.querySelectorAll('.sw').forEach(s => s.classList.toggle('on', s.dataset.c === state.wallColor));
   $('#wallColor').value = state.wallColor; $('#time').value = state.time;
   for (const [id, k] of [['#cut', 'cutaway'], ['#hq', 'hq'], ['#roof', 'roof'], ['#dims', 'dims'], ['#models', 'models'], ['#pbr', 'pbr']]) $(id).checked = state[k];
   $('#roofStyle').innerHTML = Object.entries(ROOFS).map(([k, v]) => `<option value="${k}" ${k === state.roofStyle ? 'selected' : ''}>${nm(v)}</option>`).join('');
+  $('#roofShape').innerHTML = Object.entries(ROOF_SHAPES).map(([k, v]) => `<option value="${k}" ${k === state.roofShape ? 'selected' : ''}>${nm(v)}</option>`).join('');
+  const pitched = ['gable', 'hip', 'steep', 'shed'].includes(state.roofShape);
+  $('#roofPitchRow').hidden = !pitched; $('#roofPitch').value = state.roofPitch; $('#roofPitchV').textContent = state.roofPitch + '°';
   $('#bLang').textContent = isMobile ? (lang === 'en' ? 'EN' : 'FIL') : (lang === 'en' ? 'EN · Filipino' : 'Filipino · EN');
   $('#bView').innerHTML = topView ? `🧊 <span class="lbl">${t('view3d')}</span>` : `🧭 <span class="lbl">${t('topView')}</span>`;
   renderLevels();
 }
-function refreshLanguage() { applyStatic(); renderCatalog(); syncUI(); updatePanel(); updateHint(); updateEstimate(); renderProjects(); updateFab(); if (document.body.classList.contains('showSheet')) renderMobileCatalog(); }
+function refreshLanguage() { applyStatic(); if ($('#styleModal').classList.contains('open')) renderStyles(); renderCatalog(); syncUI(); updatePanel(); updateHint(); updateEstimate(); renderProjects(); updateFab(); if (document.body.classList.contains('showSheet')) renderMobileCatalog(); }
 
 let topView = false;
 $('#bView').onclick = () => {
@@ -970,10 +1058,80 @@ $('#bSaveAs').onclick = () => {
   renderProjects();
 };
 
-// ---------------------------------------------------------------- installable app (PWA)
+// ---------------------------------------------------------------- house style gallery
+let styleGroup = 'all';
+function frameHouse() {
+  const b = new THREE.Box3(); for (const w of state.walls) { b.expandByPoint(new THREE.Vector3(w.a[0], levelY(w.level), w.a[1])); b.expandByPoint(new THREE.Vector3(w.b[0], levelY(w.level) + WALL_H, w.b[1])); }
+  if (b.isEmpty()) return;
+  const c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length();
+  controls.target.set(c.x, 0, c.z);
+  const k = isMobile ? 1.55 : 1.05; camera.position.set(c.x + r * 0.62 * k, r * 0.62 * k + 3, c.z + r * 0.95 * k); controls.update();
+}
+function renderStyles() {
+  const groups = [{ id: 'all', en: 'All styles', fil: 'Lahat' }, ...STYLE_GROUPS];
+  $('#styleTabs').innerHTML = groups.map(g => `<button class="chip ${g.id === styleGroup ? 'active' : ''}" data-g="${g.id}">${nm(g)}</button>`).join('');
+  $('#styleTabs').querySelectorAll('button').forEach(b => b.onclick = () => { styleGroup = b.dataset.g; renderStyles(); });
+  const list = STYLES.filter(s => styleGroup === 'all' || s.g === styleGroup), other = lang === 'en' ? 'fil' : 'en';
+  const roofCol = { grey: '#55585c', clay: '#a2513a', slate: '#3d4148', spanish: '#b4583a', redslate: '#7a3b31', metal: '#7d8288', thatch: '#b08a52', wood: '#6b4a32', flat: '#9d9b97' };
+  const finCol = { brick: '#9a4a33', stone: '#a39a8c', fieldstone: '#8d867b', wood: '#8a5f3c', log: '#6e4a2e', bamboo: '#c9a865', concrete: '#a8a7a3', halftimber: '#efe9dc', sandstone: '#d9c9a8' };
+  $('#styleGrid').innerHTML = list.map(s => {
+    const area = s.w * s.d * s.floors, c1 = finCol[s.fin[0]] || s.col[0], c2 = finCol[s.fin[s.fin.length - 1]] || s.col[s.col.length - 1];
+    return `<button class="styleCard${state.styleId === s.id ? ' cur' : ''}" data-id="${s.id}">
+      <div class="sPrev" style="--r:${roofCol[s.rmat] || '#555'};--a:${c1};--b:${c2}"><span class="roofShape ${s.roof}"></span><span class="sIcon">${s.icon}</span></div>
+      <b>${s[lang] || s.en}</b><i>${s[other]}</i>
+      <p>${lang === 'en' ? s.den : s.dfil}</p>
+      <small>${s.floors + (s.stilts ? 1 : 0)} ${t('storeys')} · ~${Math.round(area)} m² · ${nm(ROOF_SHAPES[s.roof])}</small></button>`;
+  }).join('');
+  $('#styleGrid').querySelectorAll('.styleCard').forEach(b => b.onclick = () => applyStyle(b.dataset.id));
+}
+function applyStyle(id) {
+  const S = STYLES.find(s => s.id === id); if (!S) return;
+  snapshot();
+  const keep = { time: state.time, hq: state.hq, models: state.models, pbr: state.pbr, dims: state.dims, costRate: state.costRate };
+  state = migrate({ ...makeHouse(S, uid, DEFAULTS), ...keep });
+  select(null); rebuildAll(); save(); frameHouse(); closeStyles();
+  toast(`${S.icon} ${S[lang] || S.en} — ${t('styleLoaded')}`);
+}
+function openStyles() { closeSheets?.(); renderStyles(); $('#styleModal').classList.add('open'); }
+function closeStyles() { $('#styleModal').classList.remove('open'); }
+$('#bStyles').onclick = openStyles; $('#bStyles2').onclick = openStyles; $('#styleClose').onclick = closeStyles;
+$('#styleModal').onclick = e => { if (e.target.id === 'styleModal') closeStyles(); };
+
+// ---------------------------------------------------------------- installable app (PWA) + automatic "Add to Home Screen"
 let installEvt = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#bInstall').hidden = false; });
-$('#bInstall').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#bInstall').hidden = true; };
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const A2HS_KEY = 'bahay3d-a2hs';
+const a2hsSnoozed = () => Date.now() < +(localStorage.getItem(A2HS_KEY) || 0);
+function showInstallBar(mode) {
+  if (standalone()) return;
+  const bar = $('#installBar');
+  $('#ibTitle').textContent = t('a2hsTitle');
+  $('#ibText').innerHTML = mode === 'prompt' ? t('a2hsText') : isIOS ? t('a2hsIOS') : t('a2hsOther');
+  $('#ibAdd').hidden = mode !== 'prompt';
+  $('#ibAdd').textContent = t('a2hsAdd');
+  bar.hidden = false; requestAnimationFrame(() => bar.classList.add('show'));
+}
+function hideInstallBar(snoozeDays = 0) {
+  const bar = $('#installBar'); bar.classList.remove('show'); setTimeout(() => { bar.hidden = true; }, 300);
+  if (snoozeDays) localStorage.setItem(A2HS_KEY, Date.now() + snoozeDays * 864e5);
+}
+async function doInstall() {
+  if (!installEvt) { showInstallBar('help'); return; }
+  installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null;
+  hideInstallBar(r.outcome === 'accepted' ? 0 : 3);
+}
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); installEvt = e; $('#bInstall').hidden = false;
+  if (!a2hsSnoozed()) setTimeout(() => installEvt && showInstallBar('prompt'), 2500);
+});
+window.addEventListener('appinstalled', () => { installEvt = null; $('#bInstall').hidden = true; hideInstallBar(); toast(t('a2hsDone')); });
+$('#bInstall').onclick = doInstall; $('#ibAdd').onclick = doInstall; $('#ibClose').onclick = () => hideInstallBar(3);
+if (!standalone()) {
+  // phones: show the button always; iPhone/iPad (no install prompt) and other browsers get step-by-step help
+  if (isMobile || isIOS) $('#bInstall').hidden = false;
+  if (!a2hsSnoozed() && (isIOS || isMobile)) setTimeout(() => { if (!installEvt && $('#installBar').hidden) showInstallBar('help'); }, isIOS ? 3500 : 7000);
+}
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // ---------------------------------------------------------------- boot
@@ -992,4 +1150,6 @@ new RGBELoader().loadAsync(HDRI_URL).then(h => {
   const env = pmrem.fromEquirectangular(h).texture;
   if (photoSaved) photoSaved.env = env; else scene.environment = env;
 }).catch(e => console.warn('HDRI failed', e));
+if (!localStorage.getItem('bahay3d') && !localStorage.getItem('bahay3d-seenStyles')) { localStorage.setItem('bahay3d-seenStyles', '1'); setTimeout(openStyles, 1200); }
 window.__bahay = { state: () => state, pt: () => pt, bodyCollides, hitsWall, setLevel, endPhoto, getWalkLevel: () => walkLevel, setWalk: (l) => { walkLevel = l; }, stairsHeight, scene, renderer, camera, controls, itemObjs, CATALOG };
+window.__bahay.applyStyle = applyStyle; window.__bahay.STYLES = STYLES; window.__bahay.showInstallBar = showInstallBar;

@@ -1,6 +1,6 @@
 // Offline cache: app files (network-first) + CDN / Poly Haven assets (cache-first).
-const CACHE = 'bahay3d-v3';
-const CORE = ['./', './index.html', './app.js', './assets.js', './furniture.js', './i18n.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'bahay3d-v4';
+const CORE = ['./', './index.html', './app.js', './assets.js', './furniture.js', './i18n.js', './styles.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {

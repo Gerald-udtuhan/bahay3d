@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -95,6 +96,42 @@
   #planBody{flex:1;padding:12px;min-height:0}
   #planBody svg{width:100%;height:100%}
   body.photoMode #topbar button:not(#bPhoto){opacity:.4;pointer-events:none}
+  /* house style gallery */
+  #styleModal{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;place-items:center;z-index:50;backdrop-filter:blur(3px)}
+  #styleModal.open{display:grid}
+  #styleBox{background:var(--panel);border:1px solid var(--line);border-radius:18px;width:min(1180px,95vw);height:min(860px,92vh);display:flex;flex-direction:column;overflow:hidden}
+  #styleHead{display:flex;align-items:center;gap:10px;padding:14px 18px 6px}
+  #styleHead b{flex:1;font-size:18px} #styleHead span{font-size:12.5px;color:var(--muted);display:block;font-weight:400}
+  #styleTabs{display:flex;gap:6px;overflow-x:auto;padding:6px 18px 10px;flex:none;scrollbar-width:none}
+  #styleTabs .chip.active{background:var(--acc);color:#1a1208;border-color:var(--acc)}
+  #styleGrid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;padding:4px 18px 18px;align-content:start;grid-auto-rows:max-content}
+  .styleCard{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:0;overflow:hidden;border-radius:14px;gap:0;transition:transform .15s,border-color .15s}
+  .styleCard>*{flex-shrink:0} .styleCard{min-height:max-content}
+  .styleCard:hover{transform:translateY(-2px);border-color:var(--acc)}
+  .styleCard.cur{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+  .styleCard b{font-size:14px;padding:10px 12px 0} .styleCard i{font-style:normal;font-size:11.5px;color:var(--acc2);padding:0 12px}
+  .styleCard p{font-size:12px;color:#c9c5be;margin:6px 12px;line-height:1.4;flex:1}
+  .styleCard small{font-size:11px;color:var(--muted);padding:0 12px 11px}
+  .sPrev{position:relative;height:92px;background:linear-gradient(#bfd6ea,#e7eef3 70%,#8fb86a 70%);overflow:hidden}
+  .sPrev::before{content:'';position:absolute;left:24%;right:24%;bottom:14px;height:34px;background:linear-gradient(90deg,var(--a) 50%,var(--b) 50%);border-radius:2px;box-shadow:0 4px 8px rgba(0,0,0,.25)}
+  .roofShape{position:absolute;left:20%;right:20%;bottom:48px;height:26px;background:var(--r);clip-path:polygon(0 100%,50% 0,100% 100%)}
+  .roofShape.hip{clip-path:polygon(0 100%,25% 0,75% 0,100% 100%)} .roofShape.steep{height:36px} .roofShape.aframe{left:22%;right:22%;bottom:14px;height:70px}
+  .roofShape.shed{clip-path:polygon(0 100%,0 30%,100% 75%,100% 100%)} .roofShape.flat{height:7px;left:22%;right:22%} .roofShape.dome{left:26%;right:26%;bottom:14px;height:56px;border-radius:50% 50% 0 0/100% 100% 0 0;clip-path:none;background:#f1efea}
+  .sIcon{position:absolute;right:8px;top:6px;font-size:22px}
+  /* add to home screen banner */
+  #installBar{position:fixed;left:50%;bottom:20px;transform:translate(-50%,140%);z-index:60;width:min(460px,calc(100vw - 20px));background:#1d2026;border:1px solid var(--acc);border-radius:16px;padding:12px;display:flex;gap:12px;align-items:center;box-shadow:0 12px 40px rgba(0,0,0,.5);transition:transform .3s}
+  #installBar.show{transform:translate(-50%,0)}
+  #installBar img{width:48px;height:48px;border-radius:12px;flex:none}
+  #installBar>div{flex:1;min-width:0} #installBar>div>b{display:block;font-size:14px} #installBar p{margin:2px 0 0;font-size:12px;color:#c9c5be;line-height:1.4}
+  #ibAdd{background:var(--acc);color:#1a1208;border-color:var(--acc);font-weight:600;white-space:nowrap}
+  #ibClose{padding:6px 9px}
+  button.primary{background:var(--acc);color:#1a1208;border-color:var(--acc);font-weight:600;flex:1}
+  body.mobile #styleBox{width:100vw;height:100%;border-radius:0;border:none;padding-top:env(safe-area-inset-top)}
+  body.mobile #styleGrid{grid-template-columns:repeat(2,1fr);gap:8px;padding:4px 10px calc(16px + env(safe-area-inset-bottom))}
+  body.mobile .styleCard p{font-size:11px;margin:4px 10px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  body.mobile .styleCard b{font-size:13px;padding:8px 10px 0} body.mobile .sPrev{height:74px}
+  body.mobile #styleHead{padding:10px 12px 4px} body.mobile #styleTabs{padding:6px 10px 8px}
+  body.mobile #installBar{bottom:calc(74px + env(safe-area-inset-bottom))}
   /* ---------- mobile mode ---------- */
   .monly{display:none!important}
   #estimate .estRow{display:flex;justify-content:space-between;font-size:13px;padding:4px 0;color:#d4d0c9}
@@ -182,6 +219,7 @@
             <button id="bView"></button>
       <button id="bWalk">🚶 <span class="lbl" data-i18n="walk"></span></button>
       <button id="bPhoto">✨ <span class="lbl" data-i18n="photo"></span></button>
+      <button id="bStyles">🏘️ <span class="lbl" data-i18n="styles"></span></button>
       <button id="bPlan">📐 <span class="lbl" data-i18n="plan"></span></button>
       <button id="bShot" class="donly">📷 <span class="lbl" data-i18n="shot"></span></button>
       <button id="bUndo">↶ <span class="lbl" data-i18n="undo"></span></button>
@@ -222,6 +260,8 @@
     <h3 data-i18n="lightTime"></h3>
     <label><span class="k" data-i18n="time"></span><input type="range" id="time" min="6" max="22" step="0.25"><span class="val" id="timeV"></span></label>
     <label><input type="checkbox" id="roof"> <span data-i18n="roof"></span></label>
+    <label><span class="k" data-i18n="roofShape"></span><select id="roofShape"></select></label>
+    <label id="roofPitchRow"><span class="k" data-i18n="roofPitch"></span><input type="range" id="roofPitch" min="5" max="55" step="1"><span class="val" id="roofPitchV"></span></label>
     <label><span class="k" data-i18n="roofStyle"></span><select id="roofStyle"></select></label>
     <label><input type="checkbox" id="cut"> <span data-i18n="cutaway"></span></label>
     <label><input type="checkbox" id="dims"> <span data-i18n="dims"></span></label>
@@ -238,6 +278,7 @@
 
     <h3 data-i18n="file"></h3>
     <div class="row"><button id="bExport">💾 <span data-i18n="export"></span></button><button id="bImport">📂 <span data-i18n="open"></span></button></div>
+    <div class="row"><button id="bStyles2" class="primary">🏘️ <span data-i18n="browseStyles"></span></button></div>
     <div class="row"><button id="bSample">🏡 <span data-i18n="sample"></span></button><button id="bNew" class="danger">🗑 <span data-i18n="newDesign"></span></button></div>
     <input type="file" id="fileIn" accept=".json" hidden>
     <p class="muted" style="margin-top:14px;font-size:12px" data-i18n="autosave"></p>
@@ -246,6 +287,14 @@
 
 <div id="sheetBackdrop"></div>
 <div id="msheet"><div class="grab"></div><div id="mLevels"></div><div id="mCats" class="chips"></div><div id="mItems"></div></div>
+<div id="styleModal">
+  <div id="styleBox">
+    <div id="styleHead"><b><span data-i18n="stylesTitle" style="font-size:18px;color:var(--txt);font-weight:600"></span><span data-i18n="stylesSub"></span></b><button id="styleClose">✕</button></div>
+    <div id="styleTabs"></div>
+    <div id="styleGrid"></div>
+  </div>
+</div>
+<div id="installBar" hidden><img src="icon-192.png" alt=""><div><b id="ibTitle"></b><p id="ibText"></p></div><button id="ibAdd"></button><button id="ibClose">✕</button></div>
 <div id="planModal">
   <div id="planBox">
     <div id="planHead"><b id="planTitle"></b><button id="planPrint" data-i18n="print"></button><button id="planClose">✕</button></div>

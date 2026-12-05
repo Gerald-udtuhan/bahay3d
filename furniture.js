@@ -1,7 +1,7 @@
 // Furniture catalog: procedural models (always available) + optional Poly Haven CC0 models.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { rnd, hexVar, shade, mat, matWood, matFabric, matMetal, matPlain, matCeramic, matLeaf, matWater, fabricTex, emissiveMats, surfaceMaterial, OUTDOOR, FLOORS } from './assets.js';
+import { rnd, hexVar, shade, mat, matWood, matFabric, matMetal, matPlain, matCeramic, matLeaf, matWater, matGlass, fabricTex, emissiveMats, surfaceMaterial, OUTDOOR, FLOORS } from './assets.js';
 
 export const WALL_H = 2.7, SLAB = 0.2, LEVEL_H = WALL_H + SLAB, WALL_T = 0.15, FLOOR_Y = 0.02;
 
@@ -197,6 +197,73 @@ function buildCurtains(c) {
   return g;
 }
 
+// ---------------------------------------------------------------- structure & landscape extras
+function buildPost(c) { const w = matWood(c); return grp(B(0.2, LEVEL_H, 0.2, w, 0, LEVEL_H / 2, 0, 0.01), B(0.34, 0.12, 0.34, matPlain('#8d8a84', 0.9), 0, 0.06, 0, 0.01)); }
+function buildColumn(c) {
+  const m = matPlain(c, 0.55), h = WALL_H;
+  return grp(B(0.42, 0.14, 0.42, m, 0, 0.07, 0, 0.01), C(0.14, 0.16, h - 0.32, m, 0, h / 2, 0, 28), C(0.19, 0.16, 0.08, m, 0, h - 0.2, 0, 28), B(0.44, 0.12, 0.44, m, 0, h - 0.06, 0, 0.01));
+}
+function buildRailing(c) {
+  const m = c.startsWith('#2') || c.startsWith('#1') ? matMetal(c, 0.4) : matWood(c), g = grp(B(2.0, 0.05, 0.06, m, 0, 1.0, 0, 0.01), B(2.0, 0.04, 0.04, m, 0, 0.12, 0, 0.005));
+  for (let i = 0; i <= 10; i++) g.add(B(0.03, 0.9, 0.03, m, -1 + i * 0.2, 0.55, 0, 0.004));
+  return g;
+}
+function buildTurret(c) {
+  const R = 1.3, H = LEVEL_H * 2 - 0.2, body = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 12), matPlain(c, 0.8));
+  body.position.y = H / 2; body.castShadow = body.receiveShadow = true;
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(R + 0.3, 3.0, 12), matPlain('#3d4148', 0.7)); roof.position.y = H + 1.5; roof.castShadow = true;
+  const g = grp(body, roof, C(R + 0.05, R + 0.05, 0.12, matPlain('#f2efe9', 0.5), 0, H, 0, 12), C(0.03, 0.03, 0.8, matMetal('#2a2a2a', .4), 0, H + 3.3, 0, 8));
+  for (let k = 0; k < 2; k++) for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + Math.PI / 4, win = B(0.55, 1.1, 0.06, matGlass(), Math.sin(a) * (R + 0.01), 1.5 + k * LEVEL_H, Math.cos(a) * (R + 0.01), 0);
+    win.rotation.y = a; win.castShadow = false; g.add(win);
+  }
+  return g;
+}
+function buildPond(c) {
+  const shape = new THREE.Shape(); shape.absellipse(0, 0, 1.3, 0.85, 0, Math.PI * 2);
+  const water = new THREE.Mesh(new THREE.ShapeGeometry(shape, 32), matWater()); water.rotation.x = -Math.PI / 2; water.position.y = 0.03;
+  const bed = new THREE.Mesh(new THREE.ShapeGeometry(shape, 32), matPlain('#1d2b2a', 0.9)); bed.rotation.x = -Math.PI / 2; bed.position.y = 0.005;
+  const g = grp(water, bed), rock = matPlain('#8a857c', 0.95);
+  for (let i = 0; i < 22; i++) {
+    const a = i / 22 * Math.PI * 2, r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13 + rnd() * 0.08, 0), rock);
+    r.position.set(Math.cos(a) * 1.38, 0.06, Math.sin(a) * 0.93); r.rotation.set(rnd() * 3, rnd() * 3, 0); r.castShadow = r.receiveShadow = true; g.add(r);
+  }
+  for (let i = 0; i < 3; i++) { const f = C(0.06, 0.06, 0.02, matPlain(i ? '#e8742c' : '#f2f2f2', 0.4), (rnd() - .5) * 1.4, 0.02, (rnd() - .5) * 0.8, 12); f.scale.x = 2.2; f.rotation.y = rnd() * 6; g.add(f); }
+  return g;
+}
+function buildBamboo(c) {
+  const g = new THREE.Group(), stem = matPlain('#7a9a3a', 0.5);
+  for (let i = 0; i < 9; i++) {
+    const h = 3 + rnd() * 2, x = (rnd() - .5) * 0.7, z = (rnd() - .5) * 0.7, s = C(0.025, 0.035, h, stem, x, h / 2, z, 8);
+    s.rotation.z = (rnd() - .5) * 0.12; g.add(s);
+    for (let k = 0; k < 4; k++) { const l = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 1), matLeaf(hexVar(c, 0.1, 0.1))); l.scale.set(1, 0.45, 1); l.position.set(x + (rnd() - .5) * 0.4, h * (0.55 + k * 0.13), z + (rnd() - .5) * 0.4); l.castShadow = true; g.add(l); }
+  }
+  return g;
+}
+function buildStoneLantern() {
+  const m = matPlain('#9a958b', 0.95);
+  return grp(B(0.5, 0.12, 0.5, m, 0, 0.06, 0, 0.02), C(0.09, 0.11, 0.55, m, 0, 0.39, 0, 10), B(0.4, 0.08, 0.4, m, 0, 0.7, 0, 0.02),
+    B(0.3, 0.26, 0.3, matPlain('#d9c9a0', 0.9), 0, 0.87, 0, 0.02), new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.25, 4), m).translateY(1.12).rotateY(Math.PI / 4), pointLight(0.87, 1.2, '#ffd9a0'));
+}
+function buildSolar() {
+  const panel = mat('solar', () => new THREE.MeshPhysicalMaterial({ color: '#16233a', metalness: 0.4, roughness: 0.15, clearcoat: 1 })), fr = matMetal('#b9bcc0', 0.35);
+  const top = grp(B(1.7, 0.04, 1.05, fr, 0, 0, 0, 0.004), B(1.64, 0.012, 0.99, panel, 0, 0.022, 0, 0)); top.position.y = 0.9; top.rotation.x = -0.35;
+  return grp(top, B(0.05, 0.9, 0.05, fr, -0.75, 0.45, 0.3, 0), B(0.05, 0.9, 0.05, fr, 0.75, 0.45, 0.3, 0), B(0.05, 0.6, 0.05, fr, -0.75, 0.3, -0.3, 0), B(0.05, 0.6, 0.05, fr, 0.75, 0.3, -0.3, 0));
+}
+function buildTank(c) { const m = matPlain(c, 0.4); return grp(C(0.62, 0.62, 1.5, m, 0, 0.95, 0, 32), C(0.25, 0.25, 0.12, m, 0, 1.76, 0, 24), B(1.3, 0.2, 1.3, matPlain('#8d8a84', 0.9), 0, 0.1, 0, 0.01)); }
+function buildPalm(c) {
+  const g = new THREE.Group(), trunk = matPlain('#8a7258', 0.95), lean = (rnd() - .5) * 0.5;
+  let x = 0, y = 0;
+  for (let i = 0; i < 10; i++) { const s = C(0.13 - i * 0.004, 0.15 - i * 0.004, 0.62, trunk, x, y + 0.31, 0, 10); s.rotation.z = -lean * 0.25; g.add(s); x += lean * 0.08 * i * 0.2; y += 0.6; }
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * Math.PI * 2, frond = new THREE.Group(), leaf = mat('palm' + c + (i % 3), () => new THREE.MeshStandardMaterial({ color: hexVar(c, 0.1, 0.1), roughness: 0.7, side: THREE.DoubleSide }));
+    for (let k = 0; k < 8; k++) { const seg = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.36), leaf); seg.position.set(0, -k * k * 0.018, 0.2 + k * 0.3); seg.rotation.x = -Math.PI / 2 + k * 0.12; seg.castShadow = true; frond.add(seg); }
+    frond.position.set(x, y, 0); frond.rotation.y = a; frond.rotation.x = 0.15; g.add(frond);
+  }
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), matPlain('#6b5a2a', 0.8)).translateX(x).translateY(y - 0.1));
+  return g;
+}
+
 // ---------------------------------------------------------------- catalog
 // ph: Poly Haven model id; phRot: extra rotation so the model faces +Z (front)
 export const CATALOG = {
@@ -224,6 +291,16 @@ export const CATALOG = {
   bathtub:   { cat: 'bath',    en: 'Bathtub',      fil: 'Bathtub',        icon: '🛁', color: '#ffffff', build: buildBathtub },
   shower:    { cat: 'bath',    en: 'Shower',       fil: 'Shower',         icon: '🚿', color: '#e8e8e6', build: buildShower },
   stairs:    { cat: 'structure', en: 'Stairs',     fil: 'Hagdan',         icon: '🪜', color: '#8b6a4a', build: buildStairs, stairs: true },
+  column:    { cat: 'structure', en: 'Column',     fil: 'Haligi',         icon: '🏛️', color: '#f2efe9', build: buildColumn, tall: true },
+  post:      { cat: 'structure', en: 'Stilt post', fil: 'Poste (silong)', icon: '🪵', color: '#6b4a32', build: buildPost },
+  railing:   { cat: 'structure', en: 'Railing (2 m)', fil: 'Barandilya (2 m)', icon: '🚧', color: '#2a2a2a', build: buildRailing },
+  turret:    { cat: 'structure', en: 'Turret tower', fil: 'Tore (turret)', icon: '🏰', color: '#c9b8a6', build: buildTurret, tall: true },
+  palm:      { cat: 'outdoor', en: 'Coconut palm', fil: 'Niyog',          icon: '🌴', color: '#5f8a3a', build: buildPalm },
+  bamboo:    { cat: 'outdoor', en: 'Bamboo',       fil: 'Kawayan',        icon: '🎋', color: '#6e9a3c', build: buildBamboo },
+  pond:      { cat: 'outdoor', en: 'Koi pond',     fil: 'Koi pond',       icon: '🐟', color: '#5aa7c2', build: buildPond, flat: true },
+  lantern:   { cat: 'outdoor', en: 'Stone lantern', fil: 'Batong parol',  icon: '🏮', color: '#9a958b', build: buildStoneLantern },
+  solar:     { cat: 'outdoor', en: 'Solar panel',  fil: 'Solar panel',    icon: '☀️', color: '#16233a', build: buildSolar },
+  tank:      { cat: 'outdoor', en: 'Water tank',   fil: 'Tangke ng tubig', icon: '🛢️', color: '#3a6ea5', build: buildTank },
   tree:      { cat: 'outdoor', en: 'Tree',         fil: 'Puno',           icon: '🌳', color: '#3f6f32', build: buildTree },
   bush:      { cat: 'outdoor', en: 'Bush',         fil: 'Halamanan',      icon: '🌿', color: '#4a7a36', build: buildBush },
   planter:   { cat: 'outdoor', en: 'Planter box',  fil: 'Paso (kahon)',   icon: '🌼', color: '#6b4a32', build: buildBush, ph: 'planter_box_01' },

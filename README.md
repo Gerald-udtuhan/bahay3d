@@ -5,6 +5,9 @@ Design your own house in 3D, right in the browser. 100% free, no account, works 
 **Live:** https://gerald-udtuhan.github.io/bahay3d/
 
 ## Features
+- **33 house styles** to start from: Modern Tropical, Bahay Kubo, Bahay na Bato, Zen, Mediterranean, Victorian, Tudor, Farmhouse, A-Frame, Container Van, Geodesic Dome, Townhouse, Duplex, Loft, Split-Level, Stilt House and more — each built with rooms, furniture and garden
+- Roof shapes: gable, hip, steep, A-frame, shed, flat roof deck, geodesic dome (adjustable pitch)
+- Automatic "Add to Home Screen" prompt (Android install, iPhone step-by-step)
 - Draw rooms and walls, add doors and windows, multiple floors with stairs
 - 60+ furniture items, many with realistic CC0 3D models
 - Realistic PBR textures for floors, walls, and roofs

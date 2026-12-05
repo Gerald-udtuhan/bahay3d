@@ -100,6 +100,40 @@ function planksTex(base) {
     grain(g, s, 18);
   });
 }
+function halfTimberTex() {
+  return makeTex(1024, (g, s) => {
+    g.fillStyle = '#efe9dc'; g.fillRect(0, 0, s, s); grain(g, s, 14);
+    g.fillStyle = '#3b2a1e'; const b = 34;
+    for (const x of [0, s / 2]) g.fillRect(x, 0, b, s);
+    g.fillRect(0, 0, s, b); g.fillRect(0, s / 2 - b / 2, s, b);
+    g.lineWidth = b; g.strokeStyle = '#3b2a1e';
+    g.beginPath(); g.moveTo(b, s / 2); g.lineTo(s / 2, b); g.moveTo(s / 2 + b, s / 2); g.lineTo(s, s); g.stroke();
+    grain(g, s, 10);
+  });
+}
+function bambooTex(base) {
+  return makeTex(512, (g, s) => {
+    const n = 10, w = s / n;
+    for (let i = 0; i < n; i++) {
+      const grd = g.createLinearGradient(i * w, 0, i * w + w, 0); grd.addColorStop(0, shade(base, 0.7)); grd.addColorStop(0.45, hexVar(base, 0.08)); grd.addColorStop(1, shade(base, 0.6));
+      g.fillStyle = grd; g.fillRect(i * w, 0, w, s);
+      for (let k = 0; k < 3; k++) { const y = (rnd() + k) * s / 3; g.fillStyle = 'rgba(60,40,10,.45)'; g.fillRect(i * w, y, w, 5); }
+    }
+    grain(g, s, 16);
+  });
+}
+function thatchTex(base) {
+  return makeTex(512, (g, s) => {
+    g.fillStyle = shade(base, 0.6); g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 2600; i++) { const x = rnd() * s, y = rnd() * s; g.strokeStyle = hexVar(base, 0.15, 0.15); g.lineWidth = 1 + rnd() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - .5) * 6, y + 18 + rnd() * 24); g.stroke(); }
+  });
+}
+function corrugatedTex(base) {
+  return makeTex(512, (g, s) => {
+    for (let x = 0; x < s; x += 2) { const v = 0.75 + 0.25 * Math.sin(x / s * Math.PI * 2 * 16); g.fillStyle = shade(base, v); g.fillRect(x, 0, 2, s); }
+    grain(g, s, 8);
+  });
+}
 export const woodGrainTex = makeTex(512, (g, s) => {
   g.fillStyle = '#fff'; g.fillRect(0, 0, s, s);
   for (let k = 0; k < 90; k++) {
@@ -128,6 +162,9 @@ export const FLOORS = {
   marble:     { en: 'Marble',          fil: 'Marmol',           ph: 'marble_01',           proc: marbleTex, scale: 2.2, rough: 0.12, clear: 1 },
   concrete:   { en: 'Polished concrete', fil: 'Concrete',       ph: 'concrete_floor_02',   proc: () => noiseTex('#9d9b97', 26, 512, 140), scale: 3, rough: 0.35, clear: 0.4 },
   terrazzo:   { en: 'Terrazzo',        fil: 'Terrazzo',         ph: 'terrazzo_tiles',      proc: () => noiseTex('#d9d4cc', 60, 512, 40), scale: 2, rough: 0.2, clear: 0.7 },
+  whiteoak:   { en: 'Light oak (Nordic)', fil: 'Mapusyaw na oak', ph: 'white_oak_veneer', proc: () => woodFloorTex('#d8c3a0'), scale: 2, rough: 0.45, clear: 0.2 },
+  bamboo:     { en: 'Bamboo slats',    fil: 'Kawayan (sahig)',  ph: 'bamboo_veneer',       proc: () => bambooTex('#c9a865'), scale: 1.5, rough: 0.5, clear: 0.2 },
+  cobble:     { en: 'Old stone (bato)', fil: 'Lumang bato',     ph: 'cobblestone_floor_08', proc: () => tileTex('#8f877b', '#5d564c', 8), scale: 2.5, rough: 0.8, clear: 0 },
   carpet:     { en: 'Carpet',          fil: 'Carpet',           ph: null,                  proc: () => noiseTex('#8d8f96', 55, 256), scale: 1.5, rough: 1, clear: 0 },
 };
 export const WALL_FINISHES = {
@@ -139,11 +176,25 @@ export const WALL_FINISHES = {
   wood:     { en: 'Wood panels',    fil: 'Kahoy na panel',  ph: 'wooden_panels',      proc: () => planksTex('#8a5f3c'), scale: 2, rough: 0.6 },
   tiles:    { en: 'Bathroom tiles', fil: 'Tiles (banyo)',   ph: 'long_white_tiles',   proc: () => tileTex('#f1f1ef', '#c9c9c4', 6), scale: 1.5, rough: 0.2 },
   concrete: { en: 'Concrete',       fil: 'Concrete',        ph: 'concrete_wall_008',  proc: () => noiseTex('#a8a7a3', 30, 512, 160), scale: 3, rough: 0.85 },
+  stucco:   { en: 'Stucco',         fil: 'Stucco',          ph: 'white_stucco',       proc: () => noiseTex('#f1f1ee', 30, 512, 160), scale: 2.5, tint: true, rough: 0.9 },
+  siding:   { en: 'Wood siding',    fil: 'Wood siding',     ph: 'white_planks_clean', proc: () => planksTex('#efefec'), scale: 2.5, tint: true, rough: 0.7 },
+  bamboo:   { en: 'Bamboo (sawali)', fil: 'Kawayan / sawali', ph: 'bamboo_wall',      proc: () => bambooTex('#c9a865'), scale: 2, rough: 0.7 },
+  log:      { en: 'Log / timber',   fil: 'Troso',           ph: 'weathered_brown_planks', proc: () => planksTex('#6e4a2e'), scale: 2.5, rough: 0.8 },
+  halftimber:{ en: 'Half-timber (Tudor)', fil: 'Half-timber (Tudor)', ph: null,       proc: halfTimberTex, scale: 2.7, rough: 0.85 },
+  metal:    { en: 'Corrugated metal', fil: 'Yero / container', ph: 'corrugated_iron_02', proc: () => corrugatedTex('#d0d0d0'), scale: 2, tint: true, rough: 0.5 },
+  sandstone:{ en: 'Sandstone blocks', fil: 'Adobe / sandstone', ph: 'white_sandstone_bricks', proc: () => brickTex('#d9c9a8', '#bfb091'), scale: 2.5, rough: 0.9 },
+  fieldstone:{ en: 'Stacked stone', fil: 'Batong patong',   ph: 'stacked_stone_wall', proc: () => noiseTex('#8d867b', 60, 512, 260), scale: 2, rough: 0.95 },
 };
 export const ROOFS = {
   grey:  { en: 'Grey tiles',  fil: 'Abong tiles',  ph: 'grey_roof_tiles',     proc: () => roofTex('#55585c'), scale: 2.5 },
   clay:  { en: 'Clay tiles',  fil: 'Clay tiles',   ph: 'clay_roof_tiles_02',  proc: () => roofTex('#a2513a'), scale: 2.5 },
   slate: { en: 'Slate',       fil: 'Slate',        ph: 'roof_slates_02',      proc: () => roofTex('#3d4148'), scale: 2.5 },
+  spanish:{ en: 'Spanish terracotta', fil: 'Terracotta (Espanyol)', ph: 'clay_roof_tiles', proc: () => roofTex('#b4583a'), scale: 2.5 },
+  redslate:{ en: 'Red slate', fil: 'Pulang slate',   ph: 'red_slate_roof_tiles_01', proc: () => roofTex('#7a3b31'), scale: 2.5 },
+  metal: { en: 'Metal (yero)', fil: 'Yero',          ph: 'corrugated_iron',     proc: () => corrugatedTex('#7d8288'), scale: 2.5 },
+  thatch:{ en: 'Nipa / thatch', fil: 'Nipa / pawid', ph: 'thatch_roof_angled',  proc: () => thatchTex('#b08a52'), scale: 3 },
+  wood:  { en: 'Wood shingles', fil: 'Kahoy na bubong', ph: 'roof_planks',      proc: () => planksTex('#6b4a32'), scale: 2.5 },
+  flat:  { en: 'Concrete deck', fil: 'Concrete deck', ph: 'concrete_floor_02',  proc: () => noiseTex('#9d9b97', 26, 512, 140), scale: 3 },
 };
 export const OUTDOOR = {
   grass:  { ph: 'leafy_grass',      proc: () => noiseTex('#cfe0b8', 40, 512), scale: 4, tint: true, rough: 1 },
