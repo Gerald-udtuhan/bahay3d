@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Bahay3D — Free 3D Home Designer</title>
+<meta name="description" content="Design your own house in 3D for free — rooms, furniture, roof, garden, floor plans and photo-realistic renders.">
+<meta name="theme-color" content="#16181d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0e1013; --panel:rgba(22,24,29,.96); --line:rgba(255,255,255,.07);
+    --txt:#e9e6e1; --muted:#8d8a85; --acc:#e8a74a; --acc2:#f3c37a; --danger:#e46a5a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none!important}
+  html,body{height:100%;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;background:var(--bg);color:var(--txt);font-family:'Outfit',system-ui,sans-serif;overflow:hidden}
+  #app{display:grid;grid-template-columns:260px 1fr 290px;height:100%}
+  .panel{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:18px 16px;scrollbar-width:thin}
+  #right{border-right:none;border-left:1px solid var(--line)}
+  .brand{display:flex;gap:12px;align-items:center;margin-bottom:18px}
+  .logo{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:22px;background:linear-gradient(135deg,var(--acc),#c46d2e);color:#1a1208;font-weight:700}
+  .brand b{display:block;font-size:19px;letter-spacing:.3px}
+  .brand span{font-size:11.5px;color:var(--muted)}
+  h3{font-size:11px;text-transform:uppercase;letter-spacing:1.4px;color:var(--muted);font-weight:500;margin:18px 0 10px}
+  .tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  button{font:inherit;color:var(--txt);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;transition:.15s;font-size:13px}
+  button:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.14)}
+  button.active{background:rgba(232,167,74,.16);border-color:var(--acc);color:var(--acc2)}
+  button.danger{color:var(--danger)} button.danger:hover{background:rgba(228,106,90,.12)}
+  .tool{display:flex;align-items:center;gap:7px;text-align:left}
+  .tool i{font-style:normal;width:18px;text-align:center}
+  kbd{margin-left:auto;font-family:inherit;font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+  #levels{display:flex;flex-wrap:wrap;gap:6px}
+  .lvl{flex:1 1 auto;font-size:12.5px;padding:7px 8px}
+  .lvl.add{color:var(--muted);border-style:dashed}
+  .catHead{font-size:12px;color:var(--acc2);margin:14px 0 6px;font-weight:500}
+  .catGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .cat{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 4px;font-size:12px;line-height:1.15}
+  .cat .ic{font-size:21px}
+  #view{position:relative;overflow:hidden}
+  #c{width:100%;height:100%;display:block;outline:none;touch-action:none}
+  .labels{position:absolute;inset:0;pointer-events:none}
+  .dim{background:rgba(20,22,27,.85);color:var(--acc2);font-size:11px;font-weight:500;padding:2px 7px;border-radius:6px;border:1px solid rgba(232,167,74,.35);white-space:nowrap}
+  .dim.area{color:#cfe6c9;border-color:rgba(150,200,140,.35)}
+  #topbar{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:4px;background:var(--panel);padding:6px;border-radius:14px;border:1px solid var(--line);backdrop-filter:blur(8px);z-index:3;max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none}
+  #topbar button{border:none;background:transparent;padding:7px 11px;white-space:nowrap}
+  #topbar button:hover{background:rgba(255,255,255,.08)}
+  #topbar button.active{background:rgba(232,167,74,.18);color:var(--acc2)}
+  #topbar .sep{width:1px;background:var(--line);margin:4px 2px}
+  #hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);padding:8px 16px;border-radius:12px;font-size:13px;color:#cfcac2;white-space:nowrap;pointer-events:none;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;z-index:3}
+  #hint b{color:var(--acc2);font-weight:500}
+  #toast{position:absolute;top:72px;left:50%;transform:translate(-50%,-10px);background:#2a2c31;border:1px solid var(--line);padding:9px 16px;border-radius:10px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:4}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #assets{position:absolute;top:72px;right:14px;background:var(--panel);border:1px solid var(--line);padding:6px 12px;border-radius:10px;font-size:12px;color:var(--muted);z-index:3}
+  #assets::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-right:8px;animation:pulse 1s infinite alternate}
+  @keyframes pulse{to{opacity:.25}}
+  #measure{position:absolute;pointer-events:none;background:var(--acc);color:#1a1208;font-weight:600;font-size:12px;padding:3px 8px;border-radius:6px;display:none;transform:translate(14px,14px);z-index:3}
+  #doneBtn{position:absolute;bottom:62px;left:50%;transform:translateX(-50%);background:var(--acc);color:#1a1208;font-weight:600;border:none;z-index:3}
+  #photoBar{position:absolute;top:72px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:4}
+  #photoBar button{background:var(--panel)}
+  #loading{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);z-index:5;font-size:14px;color:var(--muted)}
+  label{display:flex;align-items:center;gap:10px;font-size:13px;margin:9px 0;color:#d4d0c9}
+  label > span.k{flex:0 0 64px;color:var(--muted)}
+  input[type=range]{flex:1;min-width:0;accent-color:var(--acc)}
+  input[type=color]{width:42px;height:28px;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer;padding:2px}
+  input[type=checkbox]{accent-color:var(--acc);width:16px;height:16px;flex:none}
+  select{flex:1;min-width:0;font:inherit;font-size:13px;background:#1c1e23;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px}
+  .row{display:flex;gap:6px;margin-top:10px} .row button{flex:1;padding:8px 6px}
+  .card{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:6px}
+  .prop-title{font-size:15px;font-weight:600;margin-bottom:4px}
+  .muted{color:var(--muted);font-size:13px;line-height:1.5}
+  .swatches{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .sw{width:24px;height:24px;border-radius:7px;cursor:pointer;border:2px solid transparent;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+  .sw.on{border-color:var(--acc)}
+  .op{padding:6px 0;border-bottom:1px solid var(--line)}
+  .opHead{display:flex;align-items:center;justify-content:space-between;font-size:13px}
+  .op button{padding:3px 8px;font-size:12px}
+  .op label{margin:4px 0}
+  .val{min-width:50px;text-align:right;font-size:12px;color:var(--acc2)}
+  /* 2D plan modal */
+  #planModal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:50}
+  #planModal.open{display:grid}
+  #planBox{background:#fbfaf7;color:#222;border-radius:16px;width:min(1100px,94vw);height:min(800px,90vh);display:flex;flex-direction:column;overflow:hidden}
+  #planHead{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #e6e2da}
+  #planHead b{flex:1;font-size:16px}
+  #planHead button{color:#222;background:#f0ede6;border-color:#e0dbd1}
+  #planBody{flex:1;padding:12px;min-height:0}
+  #planBody svg{width:100%;height:100%}
+  body.photoMode #topbar button:not(#bPhoto){opacity:.4;pointer-events:none}
+  /* ---------- mobile mode ---------- */
+  .monly{display:none!important}
+  #estimate .estRow{display:flex;justify-content:space-between;font-size:13px;padding:4px 0;color:#d4d0c9}
+  #estimate .estRow.big b{color:var(--acc2);font-size:17px}
+  input[type=number]{flex:1;min-width:0;font:inherit;font-size:13px;background:#1c1e23;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px}
+  .proj{display:grid;grid-template-columns:64px 1fr auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+  .proj img{width:64px;height:40px;object-fit:cover;border-radius:6px;background:#222}
+  .proj b{display:block;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .proj span{font-size:11px;color:var(--muted)}
+  .proj button{padding:5px 8px;font-size:12px}
+  #joy{position:absolute;left:24px;bottom:calc(30px + env(safe-area-inset-bottom));width:130px;height:130px;border-radius:50%;background:rgba(20,22,27,.55);border:2px solid rgba(255,255,255,.15);z-index:6;touch-action:none}
+  #joyKnob{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(232,167,74,.85);pointer-events:none}
+  #walkExit{position:absolute;right:16px;bottom:calc(40px + env(safe-area-inset-bottom));z-index:6;background:var(--panel)}
+  body.mobile .monly{display:flex!important}
+  body.mobile .donly, body.mobile #left{display:none!important}
+  body.mobile #app{grid-template-columns:1fr}
+  body.mobile #topbar{top:calc(6px + env(safe-area-inset-top));padding:4px;gap:2px;border-radius:12px}
+  body.mobile #topbar .lbl{display:none}
+  body.mobile #topbar button{padding:8px 8px;font-size:15px}
+  body.mobile #hint{bottom:auto;top:calc(60px + env(safe-area-inset-top));font-size:11.5px;white-space:normal;text-align:center;width:max-content;max-width:calc(100% - 24px);padding:6px 12px;opacity:.92}
+  body.mobile #toast{top:calc(100px + env(safe-area-inset-top))}
+  body.mobile #assets,body.mobile #photoBar{top:calc(100px + env(safe-area-inset-top))}
+  body.mobile #doneBtn{bottom:calc(150px + env(safe-area-inset-bottom));font-size:15px;padding:10px 22px}
+  #mbar{position:absolute;left:0;right:0;bottom:0;z-index:8;background:var(--panel);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:4px;justify-content:space-between}
+  #mbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:none;background:transparent;padding:6px 2px;font-size:18px;border-radius:10px}
+  #mbar button span{font-size:10.5px;color:var(--muted)}
+  #mbar button.active{background:rgba(232,167,74,.16)} #mbar button.active span{color:var(--acc2)}
+  #mbar #mFurn{background:var(--acc);color:#1a1208;flex:1.3} #mbar #mFurn span{color:#1a1208;font-weight:600}
+  #fab{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(82px + env(safe-area-inset-bottom));z-index:7;display:flex;gap:6px;background:var(--panel);padding:6px;border-radius:14px;border:1px solid var(--line)}
+  #fab button{font-size:17px;padding:9px 13px;white-space:nowrap} #fab button[data-a=i]{font-size:13px}
+  #sheetBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:18;display:none}
+  body.showSheet #sheetBackdrop, body.mobile.showRight #sheetBackdrop{display:block}
+  #msheet{position:fixed;left:0;right:0;bottom:0;z-index:19;background:var(--panel);border-radius:20px 20px 0 0;border-top:1px solid var(--line);padding:8px 14px calc(16px + env(safe-area-inset-bottom));max-height:62vh;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .25s}
+  body.showSheet #msheet{transform:none}
+  .grab{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);margin:2px auto 10px;flex:none}
+  #mLevels{display:flex;gap:6px;overflow-x:auto;flex:none;margin-bottom:8px;scrollbar-width:none}
+  #mLevels .lvl{flex:none}
+  .chips{display:flex;gap:6px;overflow-x:auto;flex:none;padding-bottom:8px;scrollbar-width:none}
+  .chip{flex:none;border-radius:20px;padding:7px 14px;font-size:13px}
+  #mItems{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px;overflow-y:auto;padding-bottom:4px}
+  #mItems .cat{padding:12px 4px;font-size:12px} #mItems .cat .ic{font-size:26px}
+  body.mobile #right{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:72vh;z-index:19;border-radius:20px 20px 0 0;border:none;border-top:1px solid var(--line);transform:translateY(105%);transition:transform .25s;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+  body.mobile.showRight #right{transform:none}
+  body.mobile input[type=range]{height:28px}
+  body.mobile label{margin:12px 0}
+  @media print{
+    body *{visibility:hidden}
+    #planModal, #planModal *{visibility:visible}
+    #planModal{position:absolute;inset:0;background:#fff;display:block}
+    #planBox{width:100%;height:100vh;border-radius:0}
+    #planHead button{display:none}
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.165.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.165.0/examples/jsm/",
+  "three/examples/jsm/": "https://unpkg.com/three@0.165.0/examples/jsm/",
+  "three-mesh-bvh": "https://unpkg.com/three-mesh-bvh@0.7.8/build/index.module.js",
+  "three-gpu-pathtracer": "https://unpkg.com/three-gpu-pathtracer@0.0.23/build/index.module.js"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <aside id="left" class="panel">
+    <div class="brand"><div class="logo">⌂</div><div><b>Bahay3D</b><span data-i18n="subtitle"></span></div></div>
+    <h3 data-i18n="tools"></h3>
+    <div class="tools">
+      <button class="tool active" data-mode="select"><i>↖</i><span data-i18n="select"></span><kbd>1</kbd></button>
+      <button class="tool" data-mode="room"><i>▭</i><span data-i18n="room"></span><kbd>2</kbd></button>
+      <button class="tool" data-mode="wall"><i>╱</i><span data-i18n="wall"></span><kbd>3</kbd></button>
+      <button class="tool" data-mode="door"><i>🚪</i><span data-i18n="door"></span><kbd>4</kbd></button>
+      <button class="tool" data-mode="window"><i>🪟</i><span data-i18n="window"></span><kbd>5</kbd></button>
+    </div>
+    <h3 data-i18n="level"></h3>
+    <div id="levels"></div>
+    <h3 data-i18n="furniture"></h3>
+    <div id="catalog"></div>
+  </aside>
+
+  <main id="view">
+    <canvas id="c" tabindex="0"></canvas>
+    <div id="topbar">
+            <button id="bView"></button>
+      <button id="bWalk">🚶 <span class="lbl" data-i18n="walk"></span></button>
+      <button id="bPhoto">✨ <span class="lbl" data-i18n="photo"></span></button>
+      <button id="bPlan">📐 <span class="lbl" data-i18n="plan"></span></button>
+      <button id="bShot" class="donly">📷 <span class="lbl" data-i18n="shot"></span></button>
+      <button id="bUndo">↶ <span class="lbl" data-i18n="undo"></span></button>
+      <button id="bRedo">↷ <span class="lbl" data-i18n="redo"></span></button>
+      <button id="bInstall" hidden>⬇ <span class="lbl" data-i18n="install"></span></button>
+      <span class="sep"></span>
+      <button id="bLang">EN · Filipino</button>
+      <button id="bMenuR" class="monly">⚙</button>
+    </div>
+    <div id="photoBar" hidden><button id="photoSave" data-i18n="photoSave"></button><button id="photoClose" data-i18n="photoClose"></button></div>
+    <button id="doneBtn" hidden data-i18n="done"></button>
+    <div id="hint"></div>
+    <div id="toast"></div>
+    <div id="assets" hidden></div>
+    <div id="measure"></div>
+    <div id="fab" hidden></div>
+    <div id="joy" hidden><div id="joyKnob"></div></div>
+    <button id="walkExit" hidden data-i18n="exitWalk"></button>
+    <nav id="mbar" class="monly">
+      <button data-mode="select">↖<span data-i18n="select"></span></button>
+      <button data-mode="room">▭<span data-i18n="room"></span></button>
+      <button data-mode="wall">╱<span data-i18n="wall"></span></button>
+      <button data-mode="door">🚪<span data-i18n="door"></span></button>
+      <button data-mode="window">🪟<span data-i18n="window"></span></button>
+      <button id="mFurn">＋<span data-i18n="furniture"></span></button>
+    </nav>
+    <div id="loading">Loading 3D engine…</div>
+  </main>
+
+  <aside id="right" class="panel">
+    <h3 style="margin-top:0" data-i18n="selected"></h3>
+    <div id="props" class="card"></div>
+
+    <h3 data-i18n="wallColor"></h3>
+    <div class="swatches" id="wallSw"></div>
+    <label><span class="k" data-i18n="custom"></span><input type="color" id="wallColor"></label>
+
+    <h3 data-i18n="lightTime"></h3>
+    <label><span class="k" data-i18n="time"></span><input type="range" id="time" min="6" max="22" step="0.25"><span class="val" id="timeV"></span></label>
+    <label><input type="checkbox" id="roof"> <span data-i18n="roof"></span></label>
+    <label><span class="k" data-i18n="roofStyle"></span><select id="roofStyle"></select></label>
+    <label><input type="checkbox" id="cut"> <span data-i18n="cutaway"></span></label>
+    <label><input type="checkbox" id="dims"> <span data-i18n="dims"></span></label>
+    <label><input type="checkbox" id="models"> <span data-i18n="models"></span></label>
+    <label><input type="checkbox" id="pbr"> <span data-i18n="pbr"></span></label>
+    <label><input type="checkbox" id="hq"> <span data-i18n="hq"></span></label>
+
+    <h3 data-i18n="estimate"></h3>
+    <div class="card" id="estimate"></div>
+
+    <h3 data-i18n="myDesigns"></h3>
+    <div class="row" style="margin-top:0"><button id="bSaveAs">⭐ <span data-i18n="saveAs"></span></button></div>
+    <div id="projects"></div>
+
+    <h3 data-i18n="file"></h3>
+    <div class="row"><button id="bExport">💾 <span data-i18n="export"></span></button><button id="bImport">📂 <span data-i18n="open"></span></button></div>
+    <div class="row"><button id="bSample">🏡 <span data-i18n="sample"></span></button><button id="bNew" class="danger">🗑 <span data-i18n="newDesign"></span></button></div>
+    <input type="file" id="fileIn" accept=".json" hidden>
+    <p class="muted" style="margin-top:14px;font-size:12px" data-i18n="autosave"></p>
+  </aside>
+</div>
+
+<div id="sheetBackdrop"></div>
+<div id="msheet"><div class="grab"></div><div id="mLevels"></div><div id="mCats" class="chips"></div><div id="mItems"></div></div>
+<div id="planModal">
+  <div id="planBox">
+    <div id="planHead"><b id="planTitle"></b><button id="planPrint" data-i18n="print"></button><button id="planClose">✕</button></div>
+    <div id="planBody"></div>
+  </div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
